@@ -1,4 +1,5 @@
-/* Тренажёр по курсу ДПО ВШЭ «Бухучёт, налогообложение и основы аудита».
+/* Тренажёр: предметы → модули → темы.
+   1) ДПО ВШЭ «Бухучёт, налогообложение и основы аудита»; 2) «Маркетинговые исследования» (ВАВТ).
    Telegram Mini App / обычная веб-страница. Вкладки: Теория, Тесты, Прогресс. */
 (function () {
   'use strict';
@@ -10,7 +11,7 @@
   /* ---------- структура курса: модули → темы (1 вебинар = 1 тема) ---------- */
   const MODULES = [
     {
-      id: 'm1', n: 1, title: 'Экономика организаций (предприятий)',
+      id: 'm1', subj: 's1', n: 1, title: 'Экономика организаций (предприятий)',
       topics: TESTS.filter(t => /^p\d+$/.test(t.id)).map(t => t.id),
       checkpoints: [
         { id: 'cp1', title: 'Контрольная точка 1', parts: ['p1', 'p2', 'p3'], n: 20 },
@@ -21,7 +22,7 @@
       final: { id: 'final', title: 'Итоговый экзамен модуля', n: 40 },
     },
     {
-      id: 'm2', n: 2, title: 'Налоги и налогообложение (часть 1)',
+      id: 'm2', subj: 's1', n: 2, title: 'Налоги и налогообложение (часть 1)',
       topics: TESTS.filter(t => /^n\d+$/.test(t.id)).map(t => t.id),
       checkpoints: [
         { id: 'm2cp1', title: 'Контрольная точка 1', parts: ['n1', 'n2', 'n3'], n: 20 },
@@ -31,7 +32,7 @@
       final: { id: 'm2final', title: 'Итоговый экзамен модуля', n: 40 },
     },
     {
-      id: 'm3', n: 3, title: 'Бухгалтерский финансовый учёт (часть 1)',
+      id: 'm3', subj: 's1', n: 3, title: 'Бухгалтерский финансовый учёт (часть 1)',
       topics: TESTS.filter(t => /^b\d+$/.test(t.id)).map(t => t.id),
       checkpoints: [
         { id: 'm3cp1', title: 'Контрольная точка 1', parts: ['b1', 'b2', 'b3'], n: 20 },
@@ -40,7 +41,21 @@
       ],
       final: { id: 'm3final', title: 'Итоговый экзамен модуля', n: 40 },
     },
+    {
+      id: 'mk1', subj: 's2', n: 1, title: 'Маркетинговые исследования',
+      topics: TESTS.filter(t => /^k\d+$/.test(t.id)).map(t => t.id),
+      checkpoints: [
+        { id: 'mkcp1', title: 'Контрольная точка 1', parts: ['k1', 'k2'], n: 20 },
+        { id: 'mkcp2', title: 'Контрольная точка 2', parts: ['k3', 'k4', 'k5'], n: 20 },
+      ],
+      final: { id: 'mkfinal', title: 'Итоговый экзамен', n: 40 },
+    },
   ].filter(m => m.topics.length);
+  /* предметы: экран выбора предмета идёт перед модулями */
+  const SUBJECTS = [
+    { id: 's1', ic: '📒', short: 'Бухучёт', title: 'Бухучёт, налогообложение и основы аудита', org: 'ДПО ВШЭ' },
+    { id: 's2', ic: '🔎', short: 'Маркетинг', title: 'Маркетинговые исследования', org: 'ВАВТ · лектор Е.А. Синельникова' },
+  ].map(x => Object.assign(x, { mods: MODULES.filter(m => m.subj === x.id) })).filter(x => x.mods.length);
   const SOON = [];
   const ALL_CP = [].concat(...MODULES.map(m => m.checkpoints.concat([m.final])));
   const LEVELS = [
@@ -117,6 +132,13 @@
   const pct = x => Math.round(x * 100) + '%';
   const testById = id => TESTS.find(t => t.id === id);
   const modById = id => MODULES.find(m => m.id === id);
+  const subjById = id => SUBJECTS.find(x => x.id === id);
+  const subjOf = m => subjById(m.subj);
+  const single = m => subjOf(m).mods.length === 1;          // в предмете один модуль – экран модулей пропускаем
+  const modLabel = m => single(m) ? subjOf(m).short : 'Модуль ' + m.n;
+  const backToMods = m => single(m) ? 'Предметы' : 'Модули';
+  // путь в стеке вкладки до списка тем модуля
+  const pathTo = (t, m) => [{ tab: t, v: 'subjects' }].concat(single(m) ? [] : [{ tab: t, v: 'mods', subj: m.subj }], [{ tab: t, v: 'topics', mod: m.id }]);
   const modOfTopic = id => MODULES.find(m => m.topics.includes(id));
   const topicNum = id => { const m = modOfTopic(id); return m ? m.topics.indexOf(id) + 1 : 0; };
   const topicName = id => 'Тема ' + topicNum(id);
@@ -222,6 +244,10 @@
     { id: 'm3all', ic: '📒', name: 'Бухгалтер-практик', d: 'Сдать на 70%+ все тесты модуля «Бухучёт»' },
     { id: 'm3cps', ic: '🧮', name: 'Мастер проводок', d: 'Сдать все контрольные точки модуля «Бухучёт»' },
     { id: 'm3final', ic: '📊', name: 'Экзамен по бухучёту', d: '80%+ на итоговом экзамене модуля «Бухучёт»' },
+    { id: 'mkall', ic: '🔎', name: 'Исследователь рынка', d: 'Сдать на 70%+ все тесты «Маркетинговых исследований»' },
+    { id: 'mkcps', ic: '🎯', name: 'Точная выборка', d: 'Сдать все контрольные точки по маркетингу' },
+    { id: 'mkfinal', ic: '📣', name: 'Экзамен по маркетингу', d: '80%+ на итоговом экзамене по маркетингу' },
+    { id: 'subj2', ic: '🎒', name: 'Два предмета', d: 'Сдать хотя бы один тест в каждом предмете' },
     { id: 'mods2', ic: '🧩', name: 'Два модуля', d: 'Сдать все тесты в двух модулях' },
     { id: 'mods3', ic: '🎖️', name: 'Три модуля', d: 'Сдать все тесты в трёх модулях' },
     { id: 'fix20', ic: '🛠️', name: 'Работа над ошибками', d: 'Исправить 20 ошибок' },
@@ -236,7 +262,7 @@
   function unlock(id, fresh) { if (!S.ach[id]) { S.ach[id] = today(); fresh.push(id); S.xp += 50; } }
   function checkAch(ctx) {
     const fresh = [];
-    const m1 = MODULES[0], m2 = modById('m2'), m3 = modById('m3');
+    const m1 = modById('m1') || MODULES[0], m2 = modById('m2'), m3 = modById('m3'), mk = modById('mk1');
     const closed = MODULES.filter(m => m.topics.length && m.topics.every(passed));
     if (ctx.kind === 'test' || ctx.kind === 'cp' || ctx.kind === 'final') unlock('first', fresh);
     const nr = Object.keys(S.read).length;
@@ -268,6 +294,12 @@
       if (m3.checkpoints.every(cpPassed)) unlock('m3cps', fresh);
       if (S.cps.m3final && S.cps.m3final.best >= 0.8) unlock('m3final', fresh);
     }
+    if (mk) {
+      if (mk.topics.every(passed)) unlock('mkall', fresh);
+      if (mk.checkpoints.every(cpPassed)) unlock('mkcps', fresh);
+      if (S.cps.mkfinal && S.cps.mkfinal.best >= 0.8) unlock('mkfinal', fresh);
+    }
+    if (SUBJECTS.length > 1 && SUBJECTS.every(x => x.mods.some(m => m.topics.some(passed)))) unlock('subj2', fresh);
     if (S.fixed >= 20) unlock('fix20', fresh);
     if (S.fixed >= 100) unlock('fix100', fresh);
     if (S.answered >= 100) unlock('q100', fresh);
@@ -291,7 +323,7 @@
   /* ---------- навигация ---------- */
   // view: {tab, v, mod?, topic?}; у каждой вкладки свой стек
   const TABS = [['theory', I.book, 'Теория'], ['tests', I.test, 'Тесты'], ['progress', I.chart, 'Прогресс']];
-  const stacks = { theory: [{ tab: 'theory', v: 'mods' }], tests: [{ tab: 'tests', v: 'mods' }], progress: [{ tab: 'progress', v: 'home' }] };
+  const stacks = { theory: [{ tab: 'theory', v: 'subjects' }], tests: [{ tab: 'tests', v: 'subjects' }], progress: [{ tab: 'progress', v: 'home' }] };
   let tab = 'theory', quiz = null, progTab = 'stats';
   const cur = () => stacks[tab][stacks[tab].length - 1];
   function push(view) { stacks[tab].push(Object.assign({ tab }, view)); render(); window.scrollTo(0, 0); }
@@ -320,7 +352,8 @@
   function render() {
     const c = cur(), app = $('#app');
     let h = '';
-    if (c.v === 'mods') h = modsView();
+    if (c.v === 'subjects') h = subjectsView();
+    else if (c.v === 'mods') h = modsView(c.subj);
     else if (c.v === 'topics') h = c.tab === 'theory' ? theoryTopicsView(c.mod) : testTopicsView(c.mod);
     else if (c.v === 'read') h = readView(c.topic);
     else if (c.v === 'quiz') h = quizView();
@@ -337,10 +370,24 @@
     const pass = m.topics.filter(passed).length;
     return { read, pass, n: m.topics.length };
   }
-  function modsView() {
+  function subjectsView() {
     const isT = tab === 'theory';
-    let h = `<h1>${isT ? 'Теория' : 'Тесты'}</h1><p class="lead">${isT ? 'Конспекты вебинаров по слайдам курса с актуальными на 2026 год цифрами' : 'Один тест на каждый вебинар, контрольные точки и итоговый экзамен'}</p><div class="list">`;
-    MODULES.forEach(m => {
+    let h = `<h1>${isT ? 'Теория' : 'Тесты'}</h1><p class="lead">${isT ? 'Выбери предмет: конспекты лекций и вебинаров по слайдам курса' : 'Выбери предмет: тест на каждую тему, контрольные точки и итоговый экзамен'}</p><div class="list">`;
+    SUBJECTS.forEach(x => {
+      const s = x.mods.map(modStats).reduce((a, b) => ({ read: a.read + b.read, pass: a.pass + b.pass, n: a.n + b.n }), { read: 0, pass: 0, n: 0 });
+      const done = isT ? s.read : s.pass, nm = x.mods.length;
+      h += `<div class="card item mod" data-subj="${x.id}"><div class="badge" style="font-size:22px">${x.ic}</div><div class="grow">
+        <div class="small muted" style="font-weight:700;text-transform:uppercase;letter-spacing:.05em">${esc(x.org)}</div>
+        <b style="font-size:17px">${esc(x.title)}</b>
+        <div class="small muted" style="margin:2px 0 8px">${nm > 1 ? nm + ' ' + plural(nm, 'модуль', 'модуля', 'модулей') + ' · ' : ''}${s.n} ${plural(s.n, 'тема', 'темы', 'тем')} · ${isT ? `прочитано ${s.read}` : `сдано ${s.pass}`} из ${s.n}</div>
+        <div class="bar"><i style="width:${done / s.n * 100}%"></i></div></div><span class="chev" style="color:#fff">${I.chev}</span></div>`;
+    });
+    return h + '</div>';
+  }
+  function modsView(sid) {
+    const isT = tab === 'theory', x = subjById(sid);
+    let h = backBtn('Предметы') + `<div class="pill">${esc(x.org)}</div><h1 style="margin-top:10px">${esc(x.title)}</h1><p class="lead">${isT ? 'Конспекты вебинаров по слайдам курса с актуальными на 2026 год цифрами' : 'Один тест на каждый вебинар, контрольные точки и итоговый экзамен'}</p><div class="list">`;
+    x.mods.forEach(m => {
       const s = modStats(m), done = isT ? s.read : s.pass;
       h += `<div class="card item mod" data-mod="${m.id}"><div class="badge">${m.n}</div><div class="grow">
         <div class="small muted" style="font-weight:700;text-transform:uppercase;letter-spacing:.05em">Модуль ${m.n}</div>
@@ -348,16 +395,16 @@
         <div class="small muted" style="margin:2px 0 8px">${s.n} ${plural(s.n, 'тема', 'темы', 'тем')} · ${isT ? `прочитано ${s.read}` : `сдано ${s.pass}`} из ${s.n}</div>
         <div class="bar"><i style="width:${done / s.n * 100}%"></i></div></div><span class="chev" style="color:#fff">${I.chev}</span></div>`;
     });
-    SOON.forEach((t, k) => {
-      h += `<div class="card item mod soon"><div class="badge">${MODULES.length + k + 1}</div><div class="grow"><b>${t}</b><div class="small">Появится, когда дойдём до этого модуля</div></div></div>`;
+    if (sid === 's1') SOON.forEach((t, k) => {
+      h += `<div class="card item mod soon"><div class="badge">${x.mods.length + k + 1}</div><div class="grow"><b>${t}</b><div class="small">Появится, когда дойдём до этого модуля</div></div></div>`;
     });
     return h + '</div>';
   }
 
   function theoryTopicsView(mid) {
     const m = modById(mid), s = modStats(m);
-    let h = backBtn('Модули') + `<div class="pill">Модуль ${m.n}</div><h1 style="margin-top:10px">${esc(m.title)}</h1>
-      <p class="lead">Прочитано ${s.read} из ${s.n}. Выбери тему: каждая тема – один вебинар.</p><div class="list">`;
+    let h = backBtn(backToMods(m)) + `<div class="pill">${esc(modLabel(m))}</div><h1 style="margin-top:10px">${esc(m.title)}</h1>
+      <p class="lead">Прочитано ${s.read} из ${s.n}. ${m.subj === 's2' ? 'Темы 1–4 – лекции 1–4, тема 5 – вопросы к зачёту без отдельных слайдов.' : 'Выбери тему: каждая тема – один вебинар.'}</p><div class="list">`;
     m.topics.forEach((id, k) => {
       const t = testById(id), r = S.read[id];
       h += `<div class="card item" data-read="${id}"><div class="badge ${r ? 'done' : ''}">${r ? I.check : k + 1}</div><div class="grow">
@@ -370,7 +417,7 @@
     const m = modOfTopic(id), k = m.topics.indexOf(id), t = testById(id);
     const r = md(THEORY[id] || 'Конспект скоро появится.');
     const prev = m.topics[k - 1], next = m.topics[k + 1];
-    let h = backBtn('Темы модуля') + `<div class="pill">Модуль ${m.n} · Тема ${k + 1}</div><h1 style="margin-top:10px;font-size:24px">${esc(t.subtitle)}</h1>`;
+    let h = backBtn(single(m) ? 'Темы' : 'Темы модуля') + `<div class="pill">${esc(modLabel(m))} · Тема ${k + 1}</div><h1 style="margin-top:10px;font-size:24px">${esc(t.subtitle)}</h1>`;
     if (r.heads.length > 2) h += `<div class="toc">${r.heads.map(([hid, txt]) => `<button data-toc="${hid}">${esc(txt)}</button>`).join('')}</div>`;
     h += `<div class="card md">${r.html}</div>
       <div class="list" style="margin-top:16px">
@@ -383,7 +430,7 @@
 
   function testTopicsView(mid) {
     const m = modById(mid), s = modStats(m);
-    let h = backBtn('Модули') + `<div class="pill">Модуль ${m.n}</div><h1 style="margin-top:10px">${esc(m.title)}</h1>
+    let h = backBtn(backToMods(m)) + `<div class="pill">${esc(modLabel(m))}</div><h1 style="margin-top:10px">${esc(m.title)}</h1>
       <p class="lead">Сдано ${s.pass} из ${s.n}. Зачёт — 70%, звезда — 90%.</p><div class="list">`;
     m.topics.forEach((id, k) => {
       const t = testById(id), st = S.tests[id];
@@ -411,7 +458,7 @@
   function startQuiz(kind, id, qs, title) {
     quiz = { kind, id, title, qs: qs.map(q => ({ q, order: shuffle([0, 1, 2, 3]) })), i: 0, picked: null, ok: 0, combo: 0, maxCombo: 0, res: [], done: false };
     touchDay();
-    if (tab !== 'tests') { tab = 'tests'; stacks.tests.length = 1; const m = modOfTopic(qs[0] && qs[0]._t); if (m) stacks.tests.push({ tab: 'tests', v: 'topics', mod: m.id }); }
+    if (tab !== 'tests') { tab = 'tests'; const m = modOfTopic(qs[0] && qs[0]._t); stacks.tests = m ? pathTo('tests', m) : [{ tab: 'tests', v: 'subjects' }]; }
     push({ v: 'quiz' });
   }
   const withRef = (tid, q, i) => Object.assign({ _t: tid, _i: i }, q);
@@ -527,7 +574,8 @@
   function statsBlock(lv) {
     let h = `<div class="hero" style="margin-top:0"><div class="card"><b>${S.answered}</b><span class="muted small">ответов</span></div><div class="card"><b>${S.answered ? pct(S.correct / S.answered) : '—'}</b><span class="muted small">точность</span></div><div class="card"><b>${S.bestCombo}</b><span class="muted small">лучшая серия</span></div></div>`;
     MODULES.forEach(m => {
-      h += `<h2>Модуль ${m.n}</h2><div class="card"><table><tr><th>Тема</th><th>Конспект</th><th>Лучший</th><th>Попыток</th></tr>`;
+      if (subjOf(m).mods[0] === m) h += `<h2>${esc(subjOf(m).title)}</h2>`;
+      h += `${single(m) ? '' : `<div class="small muted" style="font-weight:700;margin:10px 0 6px">Модуль ${m.n}. ${esc(m.title)}</div>`}<div class="card"><table><tr><th>Тема</th><th>Конспект</th><th>Лучший</th><th>Попыток</th></tr>`;
       m.topics.forEach((id, k) => { const s = S.tests[id]; h += `<tr><td>${k + 1}</td><td>${S.read[id] ? '✓' : '—'}</td><td>${s && s.tries ? `<span class="pill plain ${s.best >= STAR ? 'gold' : s.best >= PASS ? 'ok' : 'bad'}">${pct(s.best)}</span>` : '—'}</td><td>${s ? s.tries : 0}</td></tr>`; });
       m.checkpoints.concat([m.final]).forEach(c => { const r = S.cps[c.id]; h += `<tr><td colspan="2">${c.title}</td><td>${r ? pct(r.best) : '—'}</td><td>${r ? r.tries : 0}</td></tr>`; });
       h += '</table></div>';
@@ -548,7 +596,7 @@
     if (!total) return h + `<div class="card">Ошибок нет. Пройди тест, и если где-то ошибёшься, вопрос появится здесь.</div>`;
     MODULES.forEach(m => {
       const w = wrongCount(m.topics); if (!w) return;
-      h += `<button class="btn" data-fix="${m.id}" style="margin-bottom:12px">Все ошибки модуля ${m.n} (${w})</button><div class="list">`;
+      h += `<button class="btn" data-fix="${m.id}" style="margin-bottom:12px">Все ошибки: ${esc(single(m) ? subjOf(m).short : subjOf(m).short + ', модуль ' + m.n)} (${w})</button><div class="list">`;
       m.topics.forEach((id, k) => { const n = (S.tests[id] || { wrong: [] }).wrong.length; if (n) h += `<div class="card item" data-fix="${id}"><div class="badge" style="background:var(--bad-bg);color:var(--bad)">${n}</div><div class="grow"><b>Тема ${k + 1}</b><div class="muted small">${esc(testById(id).subtitle)}</div></div><span class="chev">${I.chev}</span></div>`; });
       h += '</div>';
     });
@@ -564,13 +612,14 @@
   }
   function bind() {
     const on = (sel, fn) => document.querySelectorAll(sel).forEach(e => e.onclick = () => fn(e));
+    on('[data-subj]', e => { const x = subjById(e.dataset.subj); push(x.mods.length === 1 ? { v: 'topics', mod: x.mods[0].id } : { v: 'mods', subj: x.id }); });
     on('[data-mod]', e => push({ v: 'topics', mod: e.dataset.mod }));
     on('[data-read]', e => push({ v: 'read', topic: e.dataset.read }));
     on('[data-swap]', e => { stacks[tab][stacks[tab].length - 1].topic = e.dataset.swap; render(); window.scrollTo(0, 0); });
     on('[data-toc]', e => { const t = document.getElementById(e.dataset.toc); t && t.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     on('[data-mark]', e => markRead(e.dataset.mark));
     on('[data-gotest]', e => startTest(e.dataset.gotest));
-    on('[data-toread]', e => { const id = e.dataset.toread, m = modOfTopic(id); quiz = null; tab = 'theory'; stacks.theory = [{ tab: 'theory', v: 'mods' }, { tab: 'theory', v: 'topics', mod: m.id }, { tab: 'theory', v: 'read', topic: id }]; while (stacks.tests.length > 1 && ['result', 'quiz'].includes(stacks.tests[stacks.tests.length - 1].v)) stacks.tests.pop(); render(); window.scrollTo(0, 0); });
+    on('[data-toread]', e => { const id = e.dataset.toread, m = modOfTopic(id); quiz = null; tab = 'theory'; stacks.theory = pathTo('theory', m).concat([{ tab: 'theory', v: 'read', topic: id }]); while (stacks.tests.length > 1 && ['result', 'quiz'].includes(stacks.tests[stacks.tests.length - 1].v)) stacks.tests.pop(); render(); window.scrollTo(0, 0); });
     on('[data-start]', e => { if (cur().v === 'result') stacks[tab].pop(); startTest(e.dataset.start); });
     on('[data-cp]', e => { if (cur().v === 'result') stacks[tab].pop(); startCp(e.dataset.cp); });
     on('[data-fix]', e => { if (cur().v === 'result') stacks[tab].pop(); startMistakes(e.dataset.fix); });
