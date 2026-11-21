@@ -52,11 +52,23 @@
       ],
       final: { id: 'mkfinal', title: 'Итоговый экзамен', n: 40 },
     },
+    {
+      id: 'fa1', subj: 's3', n: 1, title: 'Финансовый и управленческий анализ: билеты к зачёту', unit: ['Билет', 'билет', 'билета', 'билетов'],
+      topics: TESTS.filter(t => /^f\d+$/.test(t.id)).sort((a, b) => a.id.slice(1) - b.id.slice(1)).map(t => t.id),
+      checkpoints: [
+        { id: 'facp1', title: 'Контрольная точка 1', parts: ['f1', 'f2', 'f3', 'f4', 'f5', 'f6'], n: 20 },
+        { id: 'facp2', title: 'Контрольная точка 2', parts: ['f7', 'f8', 'f9', 'f10', 'f11', 'f12'], n: 20 },
+        { id: 'facp3', title: 'Контрольная точка 3', parts: ['f13', 'f14', 'f15', 'f16', 'f17'], n: 20 },
+        { id: 'facp4', title: 'Контрольная точка 4', parts: ['f18', 'f19', 'f20', 'f21', 'f22'], n: 20 },
+      ],
+      final: { id: 'fafinal', title: 'Итоговый экзамен', n: 40 },
+    },
   ].filter(m => m.topics.length);
   /* предметы: экран выбора предмета идёт перед модулями */
   const SUBJECTS = [
     { id: 's1', ic: '📒', short: 'Бухучёт', title: 'Бухучёт, налогообложение и основы аудита', org: 'ДПО ВШЭ' },
     { id: 's2', ic: '🔎', short: 'Маркетинг', title: 'Маркетинговые исследования', org: 'ВАВТ · лектор Е.А. Синельникова' },
+    { id: 's3', ic: '📈', short: 'Фин. анализ', title: 'Финансовый и управленческий анализ', org: 'ФМФ 4 · лектор Т.С. Каплюк' },
   ].map(x => Object.assign(x, { mods: MODULES.filter(m => m.subj === x.id) })).filter(x => x.mods.length);
   const SOON = [];
   const ALL_CP = [].concat(...MODULES.map(m => m.checkpoints.concat([m.final])));
@@ -252,8 +264,11 @@
     { id: 'mkall', ic: '🔎', name: 'Исследователь рынка', d: 'Сдать на 70%+ все тесты «Маркетинговых исследований»' },
     { id: 'mkcps', ic: '🎯', name: 'Точная выборка', d: 'Сдать все контрольные точки по маркетингу' },
     { id: 'mkfinal', ic: '📣', name: 'Экзамен по маркетингу', d: '80%+ на итоговом экзамене по маркетингу' },
+    { id: 'faall', ic: '📈', name: 'Финансовый аналитик', d: 'Сдать на 70%+ все билеты по финансовому анализу' },
+    { id: 'facps', ic: '🧾', name: 'Баланс сошёлся', d: 'Сдать все контрольные точки по финансовому анализу' },
+    { id: 'fafinal', ic: '💼', name: 'Экзамен по финанализу', d: '80%+ на итоговом экзамене по финансовому анализу' },
     { id: 'open10', ic: '✍️', name: 'Своими словами', d: 'Ответить на 10 открытых вопросов верно' },
-    { id: 'subj2', ic: '🎒', name: 'Два предмета', d: 'Сдать хотя бы один тест в каждом предмете' },
+    { id: 'subj2', ic: '🎒', name: 'Все предметы', d: 'Сдать хотя бы один тест в каждом предмете' },
     { id: 'mods2', ic: '🧩', name: 'Два модуля', d: 'Сдать все тесты в двух модулях' },
     { id: 'mods3', ic: '🎖️', name: 'Три модуля', d: 'Сдать все тесты в трёх модулях' },
     { id: 'fix20', ic: '🛠️', name: 'Работа над ошибками', d: 'Исправить 20 ошибок' },
@@ -306,6 +321,12 @@
       if (S.cps.mkfinal && S.cps.mkfinal.best >= 0.8) unlock('mkfinal', fresh);
     }
     if (SUBJECTS.length > 1 && SUBJECTS.every(x => x.mods.some(m => m.topics.some(passed)))) unlock('subj2', fresh);
+    const fa = modById('fa1');
+    if (fa) {
+      if (fa.topics.every(passed)) unlock('faall', fresh);
+      if (fa.checkpoints.every(cpPassed)) unlock('facps', fresh);
+      if (S.cps.fafinal && S.cps.fafinal.best >= 0.8) unlock('fafinal', fresh);
+    }
     if ((S.openOk || 0) >= 10) unlock('open10', fresh);
     if (S.fixed >= 20) unlock('fix20', fresh);
     if (S.fixed >= 100) unlock('fix100', fresh);
