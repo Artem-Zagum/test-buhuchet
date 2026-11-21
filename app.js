@@ -42,11 +42,13 @@
       final: { id: 'm3final', title: 'Итоговый экзамен модуля', n: 40 },
     },
     {
-      id: 'mk1', subj: 's2', n: 1, title: 'Маркетинговые исследования',
-      topics: TESTS.filter(t => /^k\d+$/.test(t.id)).map(t => t.id),
+      id: 'mk1', subj: 's2', n: 1, title: 'Маркетинговые исследования: билеты к зачёту', unit: ['Билет', 'билет', 'билета', 'билетов'],
+      topics: TESTS.filter(t => /^v\d+$/.test(t.id)).sort((a, b) => a.id.slice(1) - b.id.slice(1)).map(t => t.id),
       checkpoints: [
-        { id: 'mkcp1', title: 'Контрольная точка 1', parts: ['k1', 'k2'], n: 20 },
-        { id: 'mkcp2', title: 'Контрольная точка 2', parts: ['k3', 'k4', 'k5'], n: 20 },
+        { id: 'mkcp1', title: 'Контрольная точка 1', parts: ['v1', 'v2', 'v3', 'v4', 'v5'], n: 20 },
+        { id: 'mkcp2', title: 'Контрольная точка 2', parts: ['v6', 'v7', 'v8', 'v9', 'v10'], n: 20 },
+        { id: 'mkcp3', title: 'Контрольная точка 3', parts: ['v11', 'v12', 'v13', 'v14', 'v15', 'v16'], n: 20 },
+        { id: 'mkcp4', title: 'Контрольная точка 4', parts: ['v17', 'v18', 'v19', 'v20', 'v21', 'v22'], n: 20 },
       ],
       final: { id: 'mkfinal', title: 'Итоговый экзамен', n: 40 },
     },
@@ -141,7 +143,10 @@
   const pathTo = (t, m) => [{ tab: t, v: 'subjects' }].concat(single(m) ? [] : [{ tab: t, v: 'mods', subj: m.subj }], [{ tab: t, v: 'topics', mod: m.id }]);
   const modOfTopic = id => MODULES.find(m => m.topics.includes(id));
   const topicNum = id => { const m = modOfTopic(id); return m ? m.topics.indexOf(id) + 1 : 0; };
-  const topicName = id => 'Тема ' + topicNum(id);
+  const UNIT = ['Тема', 'тема', 'темы', 'тем'];
+  const unit = m => (m && m.unit) || UNIT;                 // «Тема» или «Билет»
+  const tn = (m, k) => unit(m)[0] + ' ' + k;               // «Билет 3»
+  const topicName = id => tn(modOfTopic(id), topicNum(id));
   const tstat = id => S.tests[id] || (S.tests[id] = { tries: 0, best: 0, last: null, wrong: [], hist: [] });
   const plural = (n, a, b, c) => { const m10 = n % 10, m100 = n % 100; return m10 === 1 && m100 !== 11 ? a : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? b : c; };
   const haptic = t => { try { tg && tg.HapticFeedback && (t === 'ok' || t === 'bad' ? tg.HapticFeedback.notificationOccurred(t === 'ok' ? 'success' : 'error') : tg.HapticFeedback.impactOccurred('light')); } catch (e) {} };
@@ -247,6 +252,7 @@
     { id: 'mkall', ic: '🔎', name: 'Исследователь рынка', d: 'Сдать на 70%+ все тесты «Маркетинговых исследований»' },
     { id: 'mkcps', ic: '🎯', name: 'Точная выборка', d: 'Сдать все контрольные точки по маркетингу' },
     { id: 'mkfinal', ic: '📣', name: 'Экзамен по маркетингу', d: '80%+ на итоговом экзамене по маркетингу' },
+    { id: 'open10', ic: '✍️', name: 'Своими словами', d: 'Ответить на 10 открытых вопросов верно' },
     { id: 'subj2', ic: '🎒', name: 'Два предмета', d: 'Сдать хотя бы один тест в каждом предмете' },
     { id: 'mods2', ic: '🧩', name: 'Два модуля', d: 'Сдать все тесты в двух модулях' },
     { id: 'mods3', ic: '🎖️', name: 'Три модуля', d: 'Сдать все тесты в трёх модулях' },
@@ -300,6 +306,7 @@
       if (S.cps.mkfinal && S.cps.mkfinal.best >= 0.8) unlock('mkfinal', fresh);
     }
     if (SUBJECTS.length > 1 && SUBJECTS.every(x => x.mods.some(m => m.topics.some(passed)))) unlock('subj2', fresh);
+    if ((S.openOk || 0) >= 10) unlock('open10', fresh);
     if (S.fixed >= 20) unlock('fix20', fresh);
     if (S.fixed >= 100) unlock('fix100', fresh);
     if (S.answered >= 100) unlock('q100', fresh);
@@ -379,7 +386,7 @@
       h += `<div class="card item mod" data-subj="${x.id}"><div class="badge" style="font-size:22px">${x.ic}</div><div class="grow">
         <div class="small muted" style="font-weight:700;text-transform:uppercase;letter-spacing:.05em">${esc(x.org)}</div>
         <b style="font-size:17px">${esc(x.title)}</b>
-        <div class="small muted" style="margin:2px 0 8px">${nm > 1 ? nm + ' ' + plural(nm, 'модуль', 'модуля', 'модулей') + ' · ' : ''}${s.n} ${plural(s.n, 'тема', 'темы', 'тем')} · ${isT ? `прочитано ${s.read}` : `сдано ${s.pass}`} из ${s.n}</div>
+        <div class="small muted" style="margin:2px 0 8px">${nm > 1 ? nm + ' ' + plural(nm, 'модуль', 'модуля', 'модулей') + ' · ' : ''}${s.n} ${(u => plural(s.n, u[1], u[2], u[3]))(unit(x.mods[0]))} · ${isT ? `прочитано ${s.read}` : `сдано ${s.pass}`} из ${s.n}</div>
         <div class="bar"><i style="width:${done / s.n * 100}%"></i></div></div><span class="chev" style="color:#fff">${I.chev}</span></div>`;
     });
     return h + '</div>';
@@ -404,11 +411,11 @@
   function theoryTopicsView(mid) {
     const m = modById(mid), s = modStats(m);
     let h = backBtn(backToMods(m)) + `<div class="pill">${esc(modLabel(m))}</div><h1 style="margin-top:10px">${esc(m.title)}</h1>
-      <p class="lead">Прочитано ${s.read} из ${s.n}. ${m.subj === 's2' ? 'Темы 1–4 – лекции 1–4, тема 5 – вопросы к зачёту без отдельных слайдов.' : 'Выбери тему: каждая тема – один вебинар.'}</p><div class="list">`;
+      <p class="lead">Прочитано ${s.read} из ${s.n}. ${m.unit ? 'Каждый билет к зачёту – вся теория к нему и тест: закрытые вопросы и вопросы с открытым ответом.' : 'Выбери тему: каждая тема – один вебинар.'}</p><div class="list">`;
     m.topics.forEach((id, k) => {
       const t = testById(id), r = S.read[id];
       h += `<div class="card item" data-read="${id}"><div class="badge ${r ? 'done' : ''}">${r ? I.check : k + 1}</div><div class="grow">
-        <b>Тема ${k + 1}</b><div class="muted small">${esc(t.subtitle)}</div></div><span class="chev">${I.chev}</span></div>`;
+        <b>${tn(m, k + 1)}</b><div class="muted small">${esc(t.subtitle)}</div></div><span class="chev">${I.chev}</span></div>`;
     });
     return h + '</div>';
   }
@@ -417,14 +424,14 @@
     const m = modOfTopic(id), k = m.topics.indexOf(id), t = testById(id);
     const r = md(THEORY[id] || 'Конспект скоро появится.');
     const prev = m.topics[k - 1], next = m.topics[k + 1];
-    let h = backBtn(single(m) ? 'Темы' : 'Темы модуля') + `<div class="pill">${esc(modLabel(m))} · Тема ${k + 1}</div><h1 style="margin-top:10px;font-size:24px">${esc(t.subtitle)}</h1>`;
+    let h = backBtn(single(m) ? (m.unit ? 'Билеты' : 'Темы') : 'Темы модуля') + `<div class="pill">${esc(modLabel(m))} · ${tn(m, k + 1)}</div><h1 style="margin-top:10px;font-size:24px">${esc(t.subtitle)}</h1>`;
     if (r.heads.length > 2) h += `<div class="toc">${r.heads.map(([hid, txt]) => `<button data-toc="${hid}">${esc(txt)}</button>`).join('')}</div>`;
     h += `<div class="card md">${r.html}</div>
       <div class="list" style="margin-top:16px">
         ${S.read[id] ? `<div class="pill ok plain" style="justify-content:center;padding:10px">${'✓'} Конспект прочитан</div>` : `<button class="btn" data-mark="${id}">${I.check} Прочитано</button>`}
         <button class="btn sec" data-gotest="${id}">${I.test} Пройти тест по теме</button>
       </div>
-      <div class="pager">${prev ? `<button class="btn ghost" data-swap="${prev}">← Тема ${k}</button>` : '<span></span>'}${next ? `<button class="btn ghost" data-swap="${next}">Тема ${k + 2} →</button>` : '<span></span>'}</div>`;
+      <div class="pager">${prev ? `<button class="btn ghost" data-swap="${prev}">← ${tn(m, k)}</button>` : '<span></span>'}${next ? `<button class="btn ghost" data-swap="${next}">${tn(m, k + 2)} →</button>` : '<span></span>'}</div>`;
     return h;
   }
 
@@ -436,14 +443,14 @@
       const t = testById(id), st = S.tests[id];
       const cls = starred(id) ? 'star' : passed(id) ? 'done' : '';
       const mark = starred(id) ? '★' : passed(id) ? I.check : k + 1;
-      h += `<div class="card item" data-start="${id}"><div class="badge ${cls}">${mark}</div><div class="grow"><b>Тема ${k + 1}</b><div class="muted small">${esc(t.subtitle)}</div>
-        <div class="muted small">${t.questions.length} вопр.${st && st.tries ? ' · лучший ' + pct(st.best) + ' · попыток ' + st.tries : ''}</div></div><span class="chev">${I.chev}</span></div>`;
+      h += `<div class="card item" data-start="${id}"><div class="badge ${cls}">${mark}</div><div class="grow"><b>${tn(m, k + 1)}</b><div class="muted small">${esc(t.subtitle)}</div>
+        <div class="muted small">${t.questions.filter(q => !q.open).length} вопр.${t.questions.some(q => q.open) ? ' + ' + t.questions.filter(q => q.open).length + ' открытых' : ''}${st && st.tries ? ' · лучший ' + pct(st.best) + ' · попыток ' + st.tries : ''}</div></div><span class="chev">${I.chev}</span></div>`;
       const cp = m.checkpoints.find(c => c.parts[c.parts.length - 1] === id);
       if (cp) {
         const open = cpOpen(cp), done = cpPassed(cp), r = S.cps[cp.id];
         const nums = cp.parts.map(topicNum).join(', ');
         h += `<div class="card item cp ${open ? 'open' : ''}" ${open ? `data-cp="${cp.id}"` : ''}><div class="badge ${done ? 'star' : open ? '' : 'lock'}">${done ? '🏁' : open ? '🚩' : I.lock}</div>
-          <div class="grow"><b>${cp.title}</b><div class="muted small">${open ? `${cp.n} вопросов вперемешку из тем ${nums}${r ? ' · лучший ' + pct(r.best) : ''}` : `Откроется, когда сдашь темы ${nums} на 70%+`}</div></div></div>`;
+          <div class="grow"><b>${cp.title}</b><div class="muted small">${open ? `${cp.n} вопросов вперемешку: ${unit(m)[3] === 'тем' ? 'темы' : 'билеты'} ${nums}${r ? ' · лучший ' + pct(r.best) : ''}` : `Откроется, когда сдашь ${unit(m)[3] === 'тем' ? 'темы' : 'билеты'} ${nums} на 70%+`}</div></div></div>`;
       }
     });
     const fo = finalOpen(m), fr = S.cps[m.final.id];
@@ -456,7 +463,7 @@
 
   /* ---------- тест ---------- */
   function startQuiz(kind, id, qs, title) {
-    quiz = { kind, id, title, qs: qs.map(q => ({ q, order: shuffle([0, 1, 2, 3]) })), i: 0, picked: null, ok: 0, combo: 0, maxCombo: 0, res: [], done: false };
+    quiz = { kind, id, title, qs: qs.map(q => ({ q, order: shuffle([0, 1, 2, 3]) })), i: 0, picked: null, typed: '', shown: false, ok: 0, combo: 0, maxCombo: 0, res: [], done: false };
     touchDay();
     if (tab !== 'tests') { tab = 'tests'; const m = modOfTopic(qs[0] && qs[0]._t); stacks.tests = m ? pathTo('tests', m) : [{ tab: 'tests', v: 'subjects' }]; }
     push({ v: 'quiz' });
@@ -486,6 +493,7 @@
       <div class="bar" style="margin-top:12px;height:6px"><i style="width:${(z.i / z.qs.length) * 100}%"></i></div>
       <div class="muted small" style="margin-top:12px">${esc(z.title)}${z.kind !== 'test' ? ' · ' + esc(topicName(q._t)) : ''}</div>
       <div class="q">${esc(q.t)}</div>`;
+    if (q.open) return h + openBlock(z, q) + '</div>';
     c.order.forEach((oi, k) => {
       let cls = '';
       if (z.picked !== null) { if (oi === q.a) cls = 'ok'; else if (oi === z.picked) cls = 'bad'; }
@@ -498,12 +506,26 @@
     }
     return h + '</div>';
   }
+  // вопрос с открытым ответом: пишешь ответ → смотришь эталон → сам отмечаешь верно/неверно
+  function openBlock(z, q) {
+    let h = '<div class="pill plain" style="margin-bottom:10px">✍️ Открытый вопрос – ответь своими словами</div>';
+    if (!z.shown) return h + `<textarea class="ans" id="ans" rows="6" placeholder="Напиши ответ…">${esc(z.typed)}</textarea>
+      <button class="btn" data-act="reveal">Показать эталонный ответ</button>`;
+    h += `<div class="card small" style="margin-bottom:10px"><div class="muted" style="font-weight:700;margin-bottom:4px">Твой ответ</div>${z.typed.trim() ? esc(z.typed).replace(/\n/g, '<br>') : '<span class="muted">— ответ не написан —</span>'}</div>
+      <div class="explain"><b>Эталон:</b> ${esc(q.e)}</div>`;
+    if (z.picked === null) return h + `<div class="muted small" style="margin-bottom:8px">Сравни с эталоном и честно отметь результат:</div>
+      <div class="pager" style="margin-top:0"><button class="btn sec" data-self="0" style="color:var(--bad)">✗ Неверно</button><button class="btn" data-self="1">✓ Верно</button></div>`;
+    const right = z.picked === q.a;
+    return h + `<div class="explain ${right ? 'ok' : 'bad'}"><b>${right ? 'Отмечено: верно' : 'Отмечено: неверно'}</b>${right ? '' : ' – вопрос попадёт в «Работу над ошибками».'}</div>
+      <button class="btn" data-act="next">${z.i + 1 < z.qs.length ? 'Дальше' : 'Результат'}</button>`;
+  }
   function pick(oi) {
     const z = quiz; if (z.picked !== null) return;
     const q = z.qs[z.i].q; z.picked = oi; const right = oi === q.a;
     z.res.push(right);
     S.answered++; if (right) { S.correct++; z.ok++; z.combo++; z.maxCombo = Math.max(z.maxCombo, z.combo); S.xp += 10; } else z.combo = 0;
     S.bestCombo = Math.max(S.bestCombo, z.maxCombo);
+    if (q.open && right) S.openOk = (S.openOk || 0) + 1;
     const ts = tstat(q._t);
     if (right) { const k = ts.wrong.indexOf(q._i); if (k >= 0) { ts.wrong.splice(k, 1); S.fixed++; } }
     else if (!ts.wrong.includes(q._i)) ts.wrong.push(q._i);
@@ -513,7 +535,7 @@
   }
   function next() {
     const z = quiz;
-    if (z.i + 1 < z.qs.length) { z.i++; z.picked = null; render(); window.scrollTo(0, 0); return; }
+    if (z.i + 1 < z.qs.length) { z.i++; z.picked = null; z.typed = ''; z.shown = false; render(); window.scrollTo(0, 0); return; }
     z.done = true; finish();
   }
   function finish() {
@@ -546,7 +568,7 @@
     const wrongN = z.res.filter(r => !r).length;
     h += `<div class="list" style="margin-top:14px">`;
     if (z.kind === 'test') h += `<button class="btn" data-start="${z.id}">Пройти ещё раз</button>`;
-    if (wrongN && z.kind === 'test') h += `<button class="btn sec" data-fix="${z.id}">Разобрать ошибки темы (${(S.tests[z.id] || { wrong: [] }).wrong.length})</button>`;
+    if (wrongN && z.kind === 'test') h += `<button class="btn sec" data-fix="${z.id}">Разобрать ошибки (${(S.tests[z.id] || { wrong: [] }).wrong.length})</button>`;
     if (z.kind === 'test' && THEORY[z.id]) h += `<button class="btn sec" data-toread="${z.id}">${I.book} Перечитать конспект</button>`;
     if (z.kind === 'fix' && wrongCount(TESTS.map(t => t.id))) h += `<button class="btn" data-fix="${z.id}">Ещё круг по ошибкам</button>`;
     if (z.kind === 'cp' || z.kind === 'final') h += `<button class="btn" data-cp="${z.id}">Попробовать снова</button>`;
@@ -575,7 +597,7 @@
     let h = `<div class="hero" style="margin-top:0"><div class="card"><b>${S.answered}</b><span class="muted small">ответов</span></div><div class="card"><b>${S.answered ? pct(S.correct / S.answered) : '—'}</b><span class="muted small">точность</span></div><div class="card"><b>${S.bestCombo}</b><span class="muted small">лучшая серия</span></div></div>`;
     MODULES.forEach(m => {
       if (subjOf(m).mods[0] === m) h += `<h2>${esc(subjOf(m).title)}</h2>`;
-      h += `${single(m) ? '' : `<div class="small muted" style="font-weight:700;margin:10px 0 6px">Модуль ${m.n}. ${esc(m.title)}</div>`}<div class="card"><table><tr><th>Тема</th><th>Конспект</th><th>Лучший</th><th>Попыток</th></tr>`;
+      h += `${single(m) ? '' : `<div class="small muted" style="font-weight:700;margin:10px 0 6px">Модуль ${m.n}. ${esc(m.title)}</div>`}<div class="card"><table><tr><th>${unit(m)[0]}</th><th>Конспект</th><th>Лучший</th><th>Попыток</th></tr>`;
       m.topics.forEach((id, k) => { const s = S.tests[id]; h += `<tr><td>${k + 1}</td><td>${S.read[id] ? '✓' : '—'}</td><td>${s && s.tries ? `<span class="pill plain ${s.best >= STAR ? 'gold' : s.best >= PASS ? 'ok' : 'bad'}">${pct(s.best)}</span>` : '—'}</td><td>${s ? s.tries : 0}</td></tr>`; });
       m.checkpoints.concat([m.final]).forEach(c => { const r = S.cps[c.id]; h += `<tr><td colspan="2">${c.title}</td><td>${r ? pct(r.best) : '—'}</td><td>${r ? r.tries : 0}</td></tr>`; });
       h += '</table></div>';
@@ -597,7 +619,7 @@
     MODULES.forEach(m => {
       const w = wrongCount(m.topics); if (!w) return;
       h += `<button class="btn" data-fix="${m.id}" style="margin-bottom:12px">Все ошибки: ${esc(single(m) ? subjOf(m).short : subjOf(m).short + ', модуль ' + m.n)} (${w})</button><div class="list">`;
-      m.topics.forEach((id, k) => { const n = (S.tests[id] || { wrong: [] }).wrong.length; if (n) h += `<div class="card item" data-fix="${id}"><div class="badge" style="background:var(--bad-bg);color:var(--bad)">${n}</div><div class="grow"><b>Тема ${k + 1}</b><div class="muted small">${esc(testById(id).subtitle)}</div></div><span class="chev">${I.chev}</span></div>`; });
+      m.topics.forEach((id, k) => { const n = (S.tests[id] || { wrong: [] }).wrong.length; if (n) h += `<div class="card item" data-fix="${id}"><div class="badge" style="background:var(--bad-bg);color:var(--bad)">${n}</div><div class="grow"><b>${tn(m, k + 1)}</b><div class="muted small">${esc(testById(id).subtitle)}</div></div><span class="chev">${I.chev}</span></div>`; });
       h += '</div>';
     });
     return h;
@@ -624,10 +646,13 @@
     on('[data-cp]', e => { if (cur().v === 'result') stacks[tab].pop(); startCp(e.dataset.cp); });
     on('[data-fix]', e => { if (cur().v === 'result') stacks[tab].pop(); startMistakes(e.dataset.fix); });
     on('[data-opt]', e => pick(+e.dataset.opt));
+    on('[data-self]', e => pick(e.dataset.self === '1' ? quiz.qs[quiz.i].q.a : -1));
+    const ans = document.getElementById('ans'); if (ans) ans.oninput = () => { quiz.typed = ans.value; };
     on('[data-ptab]', e => { progTab = e.dataset.ptab; render(); });
     on('[data-act]', e => {
       const a = e.dataset.act;
       if (a === 'next') next();
+      else if (a === 'reveal') { const t = document.getElementById('ans'); if (t) quiz.typed = t.value; quiz.shown = true; render(); }
       else if (a === 'back') goBack();
       else if (a === 'quit') { if (confirmLeave()) { quiz = null; stacks[tab].pop(); render(); } }
       else if (a === 'reset') { if (window.confirm('Удалить весь прогресс, XP и ачивки?')) { S = blank(); save(); render(); } }
