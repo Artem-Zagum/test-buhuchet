@@ -90,50 +90,118 @@
     lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
   };
 
-  /* ---------- состояние ---------- */
+  /* ---------- состояние ----------
+     Прогресс хранится в трёх местах: localStorage (этот браузер), DeviceStorage Telegram (это устройство)
+     и CloudStorage Telegram (облако пользователя, общее для всех его устройств). При запуске все копии
+     СЛИВАЮТСЯ (берётся лучшее из каждой), поэтому ни устаревшая, ни пустая копия не затирает прогресс.
+     Ошибки привязаны к тексту вопроса (хэш), а не к номеру, – правки тестов их не сбивают.
+     ВАЖНО: id тестов (p1, n1, b1, v1, f1 …) и KEY менять нельзя – по ним хранится прогресс. */
   const KEY = 'econ_tests_v1';
-  const blank = () => ({ v: 1, upd: 0, xp: 0, tests: {}, cps: {}, days: [], ach: {}, answered: 0, correct: 0, fixed: 0, bestCombo: 0, read: {} });
-  let S = load();
-  function load() {
-    try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) return Object.assign(blank(), s); } catch (e) {}
-    return blank();
+  const blank = () => ({ v: 1, upd: 0, xp: 0, tests: {}, cps: {}, days: [], ach: {}, answered: 0, correct: 0, fixed: 0, bestCombo: 0, read: {}, openOk: 0 });
+  const qh = q => { let h = 5381; const t = q.t || ''; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return 'h' + (h >>> 0).toString(36); };
+  // старые записи ошибок хранили номер вопроса – переводим в хэш текста
+  function migrate(st) {
+    st = Object.assign(blank(), st || {});
+    Object.keys(st.tests || {}).forEach(id => {
+      const ts = st.tests[id], t = TESTS.find(x => x.id === id);
+      ts.wrong = (ts.wrong || []).map(w => typeof w === 'number' ? (t && t.questions[w] ? qh(t.questions[w]) : null) : w).filter(Boolean);
+      ts.wrong = Array.from(new Set(ts.wrong));
+    });
+    return st;
   }
-  function save() {
+  // слияние двух копий прогресса: ничего не теряем
+  function merge(a, b) {
+    if (!b) return a; if (!a) return b;
+    const m = blank(), mx = k => Math.max(a[k] || 0, b[k] || 0);
+    ['upd', 'xp', 'answered', 'correct', 'fixed', 'bestCombo', 'openOk'].forEach(k => m[k] = mx(k));
+    m.days = Array.from(new Set([].concat(a.days || [], b.days || []))).sort();
+    const earliest = (x, y) => { const o = Object.assign({}, y, x); Object.keys(y || {}).forEach(k => { if (x && x[k] && y[k] && y[k] < x[k]) o[k] = y[k]; }); return o; };
+    m.read = earliest(a.read || {}, b.read || {});
+    m.ach = earliest(a.ach || {}, b.ach || {});
+    const ids = new Set([].concat(Object.keys(a.tests || {}), Object.keys(b.tests || {})));
+    ids.forEach(id => {
+      const x = (a.tests || {})[id], y = (b.tests || {})[id];
+      if (!x || !y) { m.tests[id] = x || y; return; }
+      const nx = (x.at || 0) >= (y.at || 0) ? x : y;            // более свежая запись теста
+      m.tests[id] = Object.assign({}, nx, { tries: Math.max(x.tries || 0, y.tries || 0), best: Math.max(x.best || 0, y.best || 0),
+        hist: ((x.hist || []).length >= (y.hist || []).length ? x.hist : y.hist) || [] });
+    });
+    const cids = new Set([].concat(Object.keys(a.cps || {}), Object.keys(b.cps || {})));
+    cids.forEach(id => { const x = (a.cps || {})[id] || { tries: 0, best: 0 }, y = (b.cps || {})[id] || { tries: 0, best: 0 };
+      m.cps[id] = { tries: Math.max(x.tries, y.tries), best: Math.max(x.best, y.best) }; });
+    if ((a.resetAt || 0) || (b.resetAt || 0)) m.resetAt = Math.max(a.resetAt || 0, b.resetAt || 0);
+    return m;
+  }
+  // сброс прогресса: копии старше сброса не подмешиваем
+  const alive = st => st && !(S && S.resetAt && (st.upd || 0) < S.resetAt) ? st : null;
+  const parse = str => { try { const s = JSON.parse(str); return s && s.v === 1 ? migrate(s) : null; } catch (e) { return null; } };
+  let S = parse((() => { try { return localStorage.getItem(KEY); } catch (e) { return null; } })()) || blank();
+  let sync = { cloud: 'off', device: 'off', loaded: false };
+
+  const cloudOk = () => !!(tg && tg.initData && tg.CloudStorage && tg.isVersionAtLeast && tg.isVersionAtLeast('6.9'));
+  const deviceOk = () => !!(tg && tg.initData && tg.DeviceStorage && tg.isVersionAtLeast && tg.isVersionAtLeast('9.0'));
+  let cloudTimer = null, cloudBusy = false, cloudAgain = false;
+  function save(now) {
     S.upd = Date.now();
     const str = JSON.stringify(S);
     try { localStorage.setItem(KEY, str); } catch (e) {}
-    cloudSave(str);
+    if (deviceOk()) { try { tg.DeviceStorage.setItem(KEY, str, () => {}); } catch (e) {} }
+    clearTimeout(cloudTimer);
+    if (now) cloudSave(); else cloudTimer = setTimeout(cloudSave, 1500);
   }
-  const cloudOk = () => tg && tg.CloudStorage && tg.isVersionAtLeast && tg.isVersionAtLeast('6.9');
-  function cloudSave(str) {
-    if (!cloudOk()) return;
-    try {
-      const parts = str.match(/[\s\S]{1,3800}/g) || [];
-      tg.CloudStorage.setItem('n', String(parts.length));
-      parts.forEach((p, i) => tg.CloudStorage.setItem('p' + i, p));
-    } catch (e) {}
+  // запись в облако: сначала куски, потом «оглавление» – обрыв записи не портит сохранённое
+  function cloudSave() {
+    if (!cloudOk() || !sync.loaded) return;   // пока облако не прочитано, не пишем – иначе затрём его
+    if (cloudBusy) { cloudAgain = true; return; }
+    cloudBusy = true;
+    const str = JSON.stringify(S), parts = str.match(/[\s\S]{1,3500}/g) || [];
+    const gen = (parseInt((sync.gen || 'a').slice(-1), 36) % 2) ? 'a' : 'b';   // чередуем два набора ключей
+    let left = parts.length, failed = false;
+    const done = () => {
+      if (!failed) { tg.CloudStorage.setItem('meta', JSON.stringify({ g: gen, n: parts.length, upd: S.upd }), err => { if (!err) { sync.gen = gen; sync.cloud = 'ok'; } finish(); }); }
+      else { sync.cloud = 'err'; finish(); }
+    };
+    const finish = () => { cloudBusy = false; if (cloudAgain) { cloudAgain = false; cloudSave(); } };
+    try { parts.forEach((p, i) => tg.CloudStorage.setItem(gen + i, p, err => { if (err) failed = true; if (--left === 0) done(); })); }
+    catch (e) { sync.cloud = 'err'; cloudBusy = false; }
   }
   function cloudLoad(cb) {
-    if (!cloudOk()) return cb();
+    if (!cloudOk()) return cb(null);
+    let fired = false; const out = v => { if (!fired) { fired = true; cb(v); } };
+    setTimeout(() => out(null), 6000);
     try {
-      tg.CloudStorage.getItem('n', (err, n) => {
-        n = parseInt(n, 10);
-        if (err || !n) return cb();
-        const keys = Array.from({ length: n }, (_, i) => 'p' + i);
+      tg.CloudStorage.getItems(['meta', 'n'], (err, v) => {
+        if (err || !v) { sync.cloud = 'err'; return out(null); }
+        let meta = null; try { meta = v.meta ? JSON.parse(v.meta) : null; } catch (e) {}
+        let keys;
+        if (meta && meta.n) { keys = Array.from({ length: meta.n }, (_, i) => meta.g + i); sync.gen = meta.g; }
+        else if (parseInt(v.n, 10)) keys = Array.from({ length: parseInt(v.n, 10) }, (_, i) => 'p' + i);   // старый формат
+        else { sync.cloud = 'ok'; return out(null); }
         tg.CloudStorage.getItems(keys, (e2, vals) => {
-          try {
-            if (!e2 && vals) {
-              const remote = JSON.parse(keys.map(k => vals[k] || '').join(''));
-              if (remote && remote.v === 1 && (remote.upd || 0) > (S.upd || 0)) {
-                S = Object.assign(blank(), remote);
-                try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
-              }
-            }
-          } catch (e) {}
-          cb();
+          if (e2 || !vals) { sync.cloud = 'err'; return out(null); }
+          sync.cloud = 'ok'; out(parse(keys.map(k => vals[k] || '').join('')));
         });
       });
-    } catch (e) { cb(); }
+    } catch (e) { sync.cloud = 'err'; out(null); }
+  }
+  function deviceLoad(cb) {
+    if (!deviceOk()) return cb(null);
+    let fired = false; const out = v => { if (!fired) { fired = true; cb(v); } };
+    setTimeout(() => out(null), 4000);
+    try { tg.DeviceStorage.getItem(KEY, (err, v) => { sync.device = err ? 'err' : 'ok'; out(err ? null : parse(v)); }); } catch (e) { out(null); }
+  }
+  function syncAll(cb) {
+    deviceLoad(dev => cloudLoad(cloud => {
+      const before = JSON.stringify(S);
+      [dev, cloud].forEach(x => { if (x && x.resetAt && (!S.resetAt || x.resetAt > S.resetAt)) S.resetAt = x.resetAt; });
+      S = merge(merge(S, alive(dev)), alive(cloud));
+      sync.loaded = sync.cloud === 'ok';   // облако не прочиталось – не пишем в него, попробуем ещё раз позже
+      if (!sync.loaded && cloudOk() && (sync.retry = (sync.retry || 0) + 1) <= 5) setTimeout(() => syncAll(() => { if (!quiz) render(); }), 15000);
+      const changed = JSON.stringify(S) !== before;
+      const cloudBehind = !cloud || (cloud.upd || 0) < (S.upd || 0) || JSON.stringify(cloud) !== JSON.stringify(S);
+      if (changed || cloudBehind) save(true);
+      cb();
+    }));
   }
 
   /* ---------- утилиты ---------- */
@@ -159,7 +227,9 @@
   const unit = m => (m && m.unit) || UNIT;                 // «Тема» или «Билет»
   const tn = (m, k) => unit(m)[0] + ' ' + k;               // «Билет 3»
   const topicName = id => tn(modOfTopic(id), topicNum(id));
-  const tstat = id => S.tests[id] || (S.tests[id] = { tries: 0, best: 0, last: null, wrong: [], hist: [] });
+  const tstat = id => S.tests[id] || (S.tests[id] = { tries: 0, best: 0, last: null, wrong: [], hist: [], at: 0 });
+  // ошибки, которые ещё есть в текущей версии теста
+  const wrongOf = id => { const t = testById(id), ts = S.tests[id]; if (!t || !ts) return []; const hs = new Set(t.questions.map(qh)); return (ts.wrong || []).filter(h => hs.has(h)); };
   const plural = (n, a, b, c) => { const m10 = n % 10, m100 = n % 100; return m10 === 1 && m100 !== 11 ? a : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? b : c; };
   const haptic = t => { try { tg && tg.HapticFeedback && (t === 'ok' || t === 'bad' ? tg.HapticFeedback.notificationOccurred(t === 'ok' ? 'success' : 'error') : tg.HapticFeedback.impactOccurred('light')); } catch (e) {} };
   function level(xp) {
@@ -178,7 +248,7 @@
   const cpOpen = cp => cp.parts.every(passed);
   const cpPassed = cp => S.cps[cp.id] && S.cps[cp.id].best >= PASS;
   const finalOpen = m => m.checkpoints.every(cpPassed);
-  const wrongCount = ids => ids.reduce((s, id) => s + ((S.tests[id] || { wrong: [] }).wrong.length), 0);
+  const wrongCount = ids => ids.reduce((s, id) => s + wrongOf(id).length, 0);
   const touchDay = () => { S.days.includes(today()) || S.days.push(today()); };
 
   /* ---------- Markdown → HTML для конспектов ---------- */
@@ -502,7 +572,7 @@
   }
   function startMistakes(scope) {
     const m = modById(scope), ids = m ? m.topics : [scope], pool = [];
-    ids.forEach(tid => { const t = testById(tid); (S.tests[tid] ? S.tests[tid].wrong : []).forEach(i => t && t.questions[i] && pool.push(withRef(tid, t.questions[i], i))); });
+    ids.forEach(tid => { const t = testById(tid), hs = new Set(wrongOf(tid)); t && t.questions.forEach((q, i) => { if (hs.has(qh(q))) pool.push(withRef(tid, q, i)); }); });
     if (!pool.length) return;
     startQuiz('fix', scope, shuffle(pool), 'Работа над ошибками');
   }
@@ -548,8 +618,10 @@
     S.bestCombo = Math.max(S.bestCombo, z.maxCombo);
     if (q.open && right) S.openOk = (S.openOk || 0) + 1;
     const ts = tstat(q._t);
-    if (right) { const k = ts.wrong.indexOf(q._i); if (k >= 0) { ts.wrong.splice(k, 1); S.fixed++; } }
-    else if (!ts.wrong.includes(q._i)) ts.wrong.push(q._i);
+    const h = qh(q); ts.at = Date.now();
+    if (right) { const k = ts.wrong.indexOf(h); if (k >= 0) { ts.wrong.splice(k, 1); S.fixed++; } }
+    else if (!ts.wrong.includes(h)) ts.wrong.push(h);
+    save();
     haptic(right ? 'ok' : 'bad');
     render();
     const ex = document.querySelector('.explain'); ex && ex.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -563,7 +635,7 @@
     const z = quiz, score = z.ok / z.qs.length; let improve = 0, bonus = 0;
     if (z.kind === 'test') {
       const ts = tstat(z.id); improve = ts.tries ? score - ts.best : 0;
-      ts.tries++; ts.last = score; ts.hist.push([today(), Math.round(score * 100)]); if (ts.hist.length > 30) ts.hist.shift();
+      ts.tries++; ts.at = Date.now(); ts.last = score; ts.hist.push([today(), Math.round(score * 100)]); if (ts.hist.length > 30) ts.hist.shift();
       if (score > ts.best) { if (score >= STAR && ts.best < STAR) bonus += 100; else if (score >= PASS && ts.best < PASS) bonus += 50; ts.best = score; }
     } else if (z.kind === 'cp' || z.kind === 'final') {
       const r = S.cps[z.id] || (S.cps[z.id] = { tries: 0, best: 0 }); r.tries++;
@@ -589,7 +661,7 @@
     const wrongN = z.res.filter(r => !r).length;
     h += `<div class="list" style="margin-top:14px">`;
     if (z.kind === 'test') h += `<button class="btn" data-start="${z.id}">Пройти ещё раз</button>`;
-    if (wrongN && z.kind === 'test') h += `<button class="btn sec" data-fix="${z.id}">Разобрать ошибки (${(S.tests[z.id] || { wrong: [] }).wrong.length})</button>`;
+    if (wrongN && z.kind === 'test') h += `<button class="btn sec" data-fix="${z.id}">Разобрать ошибки (${wrongOf(z.id).length})</button>`;
     if (z.kind === 'test' && THEORY[z.id]) h += `<button class="btn sec" data-toread="${z.id}">${I.book} Перечитать конспект</button>`;
     if (z.kind === 'fix' && wrongCount(TESTS.map(t => t.id))) h += `<button class="btn" data-fix="${z.id}">Ещё круг по ошибкам</button>`;
     if (z.kind === 'cp' || z.kind === 'final') h += `<button class="btn" data-cp="${z.id}">Попробовать снова</button>`;
@@ -614,6 +686,12 @@
     else h += fixBlock();
     return h;
   }
+  function syncNote() {
+    const c = sync.cloud;
+    if (c === 'ok' || c === 'busy') return '<div class="card small" style="margin:12px 0">☁️ Прогресс сохраняется в облаке Telegram и не потеряется при обновлениях приложения или смене устройства.</div>';
+    if (c === 'err') return '<div class="card small" style="margin:12px 0">⚠️ Сейчас не удалось связаться с облаком Telegram. Прогресс сохранён на этом устройстве и отправится в облако при следующем запуске.</div>';
+    return '<div class="card small" style="margin:12px 0">⚠️ Облако Telegram недоступно: приложение открыто не через бота или Telegram устарел. Прогресс хранится только на этом устройстве. Открывай тренажёр кнопкой в боте.</div>';
+  }
   function statsBlock(lv) {
     let h = `<div class="hero" style="margin-top:0"><div class="card"><b>${S.answered}</b><span class="muted small">ответов</span></div><div class="card"><b>${S.answered ? pct(S.correct / S.answered) : '—'}</b><span class="muted small">точность</span></div><div class="card"><b>${S.bestCombo}</b><span class="muted small">лучшая серия</span></div></div>`;
     MODULES.forEach(m => {
@@ -625,6 +703,7 @@
     });
     h += `<h2>Уровни</h2><div class="card small">${LEVELS.map((l, i) => `<div class="row" style="justify-content:space-between;padding:4px 0;${i + 1 === lv.n ? 'font-weight:800;color:var(--accent)' : ''}"><span>${i + 1}. ${l[1]}</span><span class="muted">${l[0]} XP</span></div>`).join('')}</div>
       <p class="muted small">XP: +10 за верный ответ, +50 за первый зачёт теста, +100 за первую «звезду» (90%+), +100 за идеальный тест, +150 за контрольную точку, +50 за каждую ачивку. Дни подряд считаются, когда ты читаешь конспект или проходишь тест.</p>
+      ${syncNote()}
       <button class="btn ghost" data-act="reset">Сбросить прогресс</button>`;
     return h;
   }
@@ -640,7 +719,7 @@
     MODULES.forEach(m => {
       const w = wrongCount(m.topics); if (!w) return;
       h += `<button class="btn" data-fix="${m.id}" style="margin-bottom:12px">Все ошибки: ${esc(single(m) ? subjOf(m).short : subjOf(m).short + ', модуль ' + m.n)} (${w})</button><div class="list">`;
-      m.topics.forEach((id, k) => { const n = (S.tests[id] || { wrong: [] }).wrong.length; if (n) h += `<div class="card item" data-fix="${id}"><div class="badge" style="background:var(--bad-bg);color:var(--bad)">${n}</div><div class="grow"><b>${tn(m, k + 1)}</b><div class="muted small">${esc(testById(id).subtitle)}</div></div><span class="chev">${I.chev}</span></div>`; });
+      m.topics.forEach((id, k) => { const n = wrongOf(id).length; if (n) h += `<div class="card item" data-fix="${id}"><div class="badge" style="background:var(--bad-bg);color:var(--bad)">${n}</div><div class="grow"><b>${tn(m, k + 1)}</b><div class="muted small">${esc(testById(id).subtitle)}</div></div><span class="chev">${I.chev}</span></div>`; });
       h += '</div>';
     });
     return h;
@@ -676,7 +755,7 @@
       else if (a === 'reveal') { const t = document.getElementById('ans'); if (t) quiz.typed = t.value; quiz.shown = true; render(); }
       else if (a === 'back') goBack();
       else if (a === 'quit') { if (confirmLeave()) { quiz = null; stacks[tab].pop(); render(); } }
-      else if (a === 'reset') { if (window.confirm('Удалить весь прогресс, XP и ачивки?')) { S = blank(); save(); render(); } }
+      else if (a === 'reset') { if (window.confirm('Удалить весь прогресс, XP и ачивки?')) { const t = Date.now(); S = blank(); S.resetAt = t; save(true); render(); } }
     });
   }
 
@@ -693,7 +772,10 @@
       } catch (e) {}
     }
     render();
-    cloudLoad(() => render());
+    syncAll(() => { if (!quiz) render(); });
+    // при сворачивании или закрытии – сразу дописываем в облако
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { clearTimeout(cloudTimer); cloudSave(); } });
+    window.addEventListener('pagehide', () => { clearTimeout(cloudTimer); cloudSave(); });
   }
   boot();
 })();
