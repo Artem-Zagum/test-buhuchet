@@ -20,6 +20,7 @@
   const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const hash = t => { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
   DATA.forEach(b => { b.cards.forEach(c => c.h = hash(c.en + '|' + c.ru)); b.sents.forEach(s => s.h = hash(s.ru)); });
+  const defs = x => (x.de || x.dr) ? `<div class="defs">${x.de ? `<div><span>EN</span>${esc(x.de)}</div>` : ''}${x.dr ? `<div><span>RU</span>${esc(x.dr)}</div>` : ''}</div>` : '';
   const items = (b, k) => k === 's4' ? b.sents : b.cards;
   const haptic = t => { try { tg && tg.HapticFeedback && (t ? tg.HapticFeedback.notificationOccurred(t) : tg.HapticFeedback.impactOccurred('light')); } catch (e) {} };
 
@@ -97,6 +98,7 @@
   /* ---------- навигация ---------- */
   const app = document.getElementById('app');
   let view = { name: 'home', src: 'all' }, sess = null;
+  const openSet = new Set();
   function go(v) { view = Object.assign({ src: view.src }, v); render(); window.scrollTo(0, 0); }
   function goBack() {
     if (view.name === 'study') { sess = null; go({ name: 'block', id: view.id }); }
@@ -113,11 +115,19 @@
     let words = 0, spelled = 0, sTot = 0, sDone = 0;
     DATA.forEach(b => { words += b.cards.length; spelled += known(b, 's3'); sTot += b.sents.length; sDone += known(b, 's4'); });
     const full = DATA.filter(b => STAGES.every(s => known(b, s.k) >= items(b, s.k).length)).length;
+    const itemHtml = b => `<div class="card item" data-open="${b.id}"><div><div class="t">${esc(b.title)}</div><div class="muted small">${esc(b.sub)} · ${b.cards.length} слов · ${b.sents.length} предложений</div></div>
+          <div class="meters">${STAGES.map(s => meter(b, s.k)).join('')}</div><div class="mlab">${STAGES.map(s => `<span>${s.short}</span>`).join('')}</div></div>`;
+    const pctOf = bs => { let k = 0, t = 0; bs.forEach(b => STAGES.forEach(s => { k += known(b, s.k); t += items(b, s.k).length; })); return t ? Math.round(100 * k / t) : 0; };
     const grp = src => {
       const its = list.filter(b => b.src === src); if (!its.length) return '';
-      return `<h2>${src === 'Contracts' ? 'Contracts' : 'English for Business Communication'}</h2><div class="list">` +
-        its.map(b => `<div class="card item" data-open="${b.id}"><div><div class="t">${esc(b.title)}</div><div class="muted small">${esc(b.sub)} · ${b.cards.length} слов · ${b.sents.length} предложений</div></div>
-          <div class="meters">${STAGES.map(s => meter(b, s.k)).join('')}</div><div class="mlab">${STAGES.map(s => `<span>${s.short}</span>`).join('')}</div></div>`).join('') + '</div>';
+      const topics = []; its.forEach(b => { const name = b.title.replace(/ · \d+$/, ''); const last = topics[topics.length - 1]; if (last && last.name === name) last.bs.push(b); else topics.push({ name, bs: [b] }); });
+      const sid = 'src-' + src, p = pctOf(its);
+      return `<details class="sec" data-k="${sid}"${openSet.has(sid) ? ' open' : ''}><summary><span class="sh">${src === 'Contracts' ? 'Contracts' : 'English for Business Communication'}</span><span class="pc">${p}%</span><span class="chev">›</span></summary><div class="list">` +
+        topics.map(tp => {
+          if (tp.bs.length === 1) return itemHtml(tp.bs[0]);
+          const tid = 'tp-' + tp.bs[0].id, tpp = pctOf(tp.bs);
+          return `<details class="card tp" data-k="${tid}"${openSet.has(tid) ? ' open' : ''}><summary><div class="grow"><div class="t">${esc(tp.name)}</div><div class="muted small">${esc(tp.bs[0].sub)} · ${tp.bs.length} части · ${tp.bs.reduce((a, b) => a + b.cards.length, 0)} слов</div><div class="bar${tpp >= 100 ? ' full' : ''}" style="margin-top:8px"><i style="width:${tpp}%"></i></div></div><span class="chev">›</span></summary><div class="list inner">${tp.bs.map(itemHtml).join('')}</div></details>`;
+        }).join('') + '</div></details>';
     };
     const note = cloud === 'ok' ? 'Прогресс сохраняется в облаке Telegram и доступен на всех твоих устройствах.'
       : cloud === 'err' ? 'Облако Telegram сейчас недоступно. Прогресс сохранён на этом устройстве и отправится в облако при следующем запуске.'
@@ -127,6 +137,7 @@
       <div class="hero"><div class="card"><b>${spelled}/${words}</b>слов написано</div><div class="card"><b>${sDone}/${sTot}</b>предложений</div><div class="card"><b>${full}/${DATA.length}</b>блоков пройдено</div></div>
       <div class="tabs2">${[['all', 'Все'], ['Contracts', 'Contracts'], ['EBC', 'Business Comm.']].map(([k, l]) => `<button data-src="${k}" class="${view.src === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       ${grp('Contracts')}${grp('EBC')}${note ? `<p class="muted small" style="margin-top:22px">${note}</p>` : ''}`;
+    app.querySelectorAll('details[data-k]').forEach(x => x.addEventListener('toggle', () => { x.open ? openSet.add(x.dataset.k) : openSet.delete(x.dataset.k); }));
     app.querySelectorAll('[data-src]').forEach(x => x.onclick = () => { view.src = x.dataset.src; render(); });
     app.querySelectorAll('[data-open]').forEach(x => x.onclick = () => { haptic(); go({ name: 'block', id: x.dataset.open }); });
   }
@@ -137,7 +148,7 @@
       <h1>${esc(b.title)}</h1><p class="lead">${b.src === 'Contracts' ? 'Contracts' : 'English for Business Communication'} · ${esc(b.sub)}. Лучше проходить стадии по порядку.</p>
       <div class="list">${STAGES.map((s, i) => { const t = items(b, s.k).length, kn = known(b, s.k);
         return `<button class="card stage" data-st="${s.k}"><span class="n">Стадия ${i + 1}</span><span class="h">${s.name}</span><span class="muted small">${s.desc}</span>${meter(b, s.k)}<span class="small ${kn >= t ? '' : 'muted'}" style="${kn >= t ? 'color:var(--ok);font-weight:700' : ''}">${kn >= t ? 'Пройдено ✓' : `Выучено ${kn} из ${t}`}</span></button>`; }).join('')}</div>
-      <h2>Слова блока</h2><div class="card" style="padding:6px 12px"><table class="words">${b.cards.map(c => `<tr><td>${esc(c.en)}</td><td>${esc(c.ru)}</td></tr>`).join('')}</table></div>
+      <h2>Слова блока</h2><div class="card" style="padding:6px 12px"><table class="words">${b.cards.map(c => `<tr><td><b>${esc(c.en)}</b>${c.de ? `<div class="muted small">${esc(c.de)}</div>` : ''}</td><td>${esc(c.ru)}${c.dr ? `<div class="muted small">${esc(c.dr)}</div>` : ''}</td></tr>`).join('')}</table></div>
       <div class="btns one" style="margin-top:18px"><button class="btn ghost" id="reset">Сбросить прогресс блока</button></div>`;
     app.querySelector('[data-a=back]').onclick = goBack;
     app.querySelectorAll('[data-st]').forEach(x => x.onclick = () => start(b, x.dataset.st));
@@ -175,7 +186,7 @@
       const en = k === 's1', fr = en ? x.en : x.ru, bk = en ? x.ru : x.en;
       app.innerHTML = head + `<div class="fc${sess.flip ? ' flip' : ''}" id="fc"><div class="in">
         <div class="face"><span class="lang">${en ? 'English' : 'Русский'}</span><div class="word">${esc(fr)}</div><span class="hint">нажми, чтобы перевернуть</span></div>
-        <div class="face rear"><span class="lang">${en ? 'Русский' : 'English'}</span><div class="word">${esc(bk)}</div>${x.ex ? `<div class="ex">${esc(x.ex)}</div>` : ''}</div></div></div>
+        <div class="face rear"><span class="lang">${en ? 'Русский' : 'English'}</span><div class="word">${esc(bk)}</div>${defs(x)}${x.ex ? `<div class="ex">${esc(x.ex)}</div>` : ''}</div></div></div>
         ${sess.flip ? '<div class="btns"><button class="btn bad" id="no">Не знал</button><button class="btn ok" id="yes">Знал</button></div>' : '<div class="btns one"><button class="btn" id="fl">Перевернуть</button></div>'}
         <p class="muted small">Карточки «Не знал» вернутся в конец очереди.</p>`;
       bindBack();
@@ -188,7 +199,7 @@
     if (k === 's3') {
       app.innerHTML = head + `<div class="card task"><div class="lang">Напиши по-английски</div><div class="word">${esc(x.ru)}</div></div>
         <form id="f"><input class="ans" id="inp" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="English…" ${ch ? 'readonly' : ''} value="${ch ? esc(ch.val) : ''}"></form>
-        ${ch ? `<div class="explain ${ch.ok ? 'ok' : 'bad'}"><b>${ch.ok ? 'Верно' : 'Не совсем'}</b>${ch.ok ? '' : `<div class="lbl">Ты написал</div><div>${ch.d.user || '—'}</div>`}<div class="lbl">Правильно</div><div>${ch.ok ? esc(x.en) : ch.d.model}</div>${x.ex ? `<div class="lbl">Пример</div><div><i>${esc(x.ex)}</i></div>` : ''}</div>
+        ${ch ? `<div class="explain ${ch.ok ? 'ok' : 'bad'}"><b>${ch.ok ? 'Верно' : 'Не совсем'}</b>${ch.ok ? '' : `<div class="lbl">Ты написал</div><div>${ch.d.user || '—'}</div>`}<div class="lbl">Правильно</div><div>${ch.ok ? esc(x.en) : ch.d.model}</div>${defs(x)}${x.ex ? `<div class="lbl">Пример</div><div><i>${esc(x.ex)}</i></div>` : ''}</div>
           ${ch.ok ? '<div class="btns one"><button class="btn" id="nx">Дальше</button></div>' : '<div class="btns"><button class="btn sec" id="mine">Я был прав</button><button class="btn" id="nx">Дальше</button></div>'}`
         : `<div class="btns"><button class="btn sec" id="hint">Подсказка</button><button class="btn" id="chk">Проверить</button></div><div class="btns one"><button class="btn ghost" id="skip">Не знаю, покажи ответ</button></div><p class="muted small" id="hn"></p>`}
         <p class="muted small">Регистр и знаки препинания не важны. Варианты через «/» засчитываются по отдельности, слова в скобках можно не писать.</p>`;

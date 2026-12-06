@@ -71,10 +71,11 @@ h2{font:700 18px/1.25 Unbounded,Manrope,sans-serif;margin:26px 0 12px;letter-spa
 .words td{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top;font-size:14px}
 .words td+td{color:var(--muted)} table{width:100%;border-collapse:collapse}
 .top{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:13px;color:var(--muted);margin-bottom:8px}
-.fc{position:relative;height:300px;perspective:1400px;cursor:pointer;margin:6px 0 4px}
+.fc{position:relative;height:380px;perspective:1400px;cursor:pointer;margin:6px 0 4px}
 .fc .in{position:absolute;inset:0;transition:transform .4s;transform-style:preserve-3d}
 .fc.flip .in{transform:rotateY(180deg)}
-.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:26px 20px;text-align:center;overflow:auto}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:40px 20px 30px;text-align:center;overflow:auto}
+.face::before,.face::after{content:'';flex:1 1 0}
 .face.rear{transform:rotateY(180deg);border:2px solid var(--accent-line)}
 .face .lang{position:absolute;top:14px;left:18px;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .face .hint{position:absolute;bottom:12px;font-size:12.5px;color:var(--muted)}
@@ -94,11 +95,23 @@ del{color:var(--bad);text-decoration-thickness:2px}
 .done{text-align:center;padding:30px 4px}
 .big{font:800 40px/1.1 Unbounded,Manrope,sans-serif;color:var(--accent);margin-bottom:8px}
 @media(prefers-reduced-motion:reduce){.fc .in,.bar>i{transition:none}}
+.defs{margin-top:14px;display:flex;flex-direction:column;gap:6px;text-align:left;font-size:14.5px;line-height:1.4;max-width:100%}
+.defs div{display:flex;gap:8px;align-items:baseline}
+.defs span{flex:none;font-size:10.5px;font-weight:800;letter-spacing:.05em;color:var(--accent);background:var(--accent-soft);border-radius:6px;padding:2px 6px}
+.face .defs{color:var(--muted)}
+details>summary{list-style:none;cursor:pointer}details>summary::-webkit-details-marker{display:none}
+.sec{margin-top:22px}.sec>summary{display:flex;align-items:center;gap:10px;padding:6px 0 12px}
+.sec .sh{font:700 18px/1.25 Unbounded,Manrope,sans-serif;flex:1}
+.pc{font-size:13px;font-weight:800;color:var(--accent);background:var(--accent-soft);border-radius:9px;padding:4px 9px}
+.chev{flex:none;font-size:24px;line-height:1;color:var(--muted);transition:transform .2s;display:inline-block}
+details[open]>summary .chev{transform:rotate(90deg)}
+.tp>summary{display:flex;align-items:center;gap:12px}.tp .t{font-weight:800}.grow{flex:1;min-width:0}
+.tp .inner{margin-top:12px}.tp .inner .item{box-shadow:none;background:var(--bg)}
 </style>
 </head>
 <body>
 <div id="app"><p class="muted">Загрузка…</p></div>
-<script src="data.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="data.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
