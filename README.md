@@ -17,3 +17,8 @@ Telegram Mini App (GitHub Pages): выбор предмета → модули �
 - 22 билета к зачёту: теория и тест по каждому билету, включая вопросы с открытым ответом (`theory/finanaliz/bilet01–22.md`)
 
 Тесты собраны в `tests.js`, конспекты для приложения – в `theory.js`.
+
+**Отдельно: тренажёр лексики по английскому** (`vocab/`)
+
+- Мини-апп для отдельного бота: https://artem-zagum.github.io/test-buhuchet/vocab/
+- Лексика Contracts (Helpful Pages) и English for Business Communication: 30 блоков, 4 стадии (карточки EN→RU, RU→EN, спеллинг, перевод предложений). Данные — `vocab/data.js`.
