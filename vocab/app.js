@@ -126,8 +126,10 @@
       <p class="lead">Клише из Helpful Pages учебника Contracts и лексика English for Business Communication. Каждый блок проходится в 4 стадии: карточки EN→RU и RU→EN, спеллинг, перевод предложений.</p>
       <div class="hero"><div class="card"><b>${spelled}/${words}</b>слов написано</div><div class="card"><b>${sDone}/${sTot}</b>предложений</div><div class="card"><b>${full}/${DATA.length}</b>блоков пройдено</div></div>
       <div class="tabs2">${[['all', 'Все'], ['Contracts', 'Contracts'], ['EBC', 'Business Comm.']].map(([k, l]) => `<button data-src="${k}" class="${view.src === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      ${homeBtn ? '<div class="btns one" style="margin-top:14px"><button class="btn sec" id="hs">📲 Добавить на экран «Домой»</button></div>' : ''}
       ${grp('Contracts')}${grp('EBC')}${note ? `<p class="muted small" style="margin-top:22px">${note}</p>` : ''}`;
     app.querySelectorAll('[data-src]').forEach(x => x.onclick = () => { view.src = x.dataset.src; render(); });
+    const hs = app.querySelector('#hs'); if (hs) hs.onclick = () => { try { tg.addToHomeScreen(); } catch (e) {} };
     app.querySelectorAll('[data-open]').forEach(x => x.onclick = () => { haptic(); go({ name: 'block', id: x.dataset.open }); });
   }
 
@@ -229,6 +231,14 @@
     else if (sess.flip && e.key === 'ArrowLeft') answer(false);
   });
 
+  /* ярлык на рабочем столе (Telegram 8.0+): кнопку показываем, если ярлыка ещё нет */
+  let homeBtn = false;
+  function checkHome() {
+    if (!tg || !tg.isVersionAtLeast || !tg.isVersionAtLeast('8.0') || !tg.checkHomeScreenStatus) return;
+    try { tg.checkHomeScreenStatus(st => { homeBtn = st === 'missed' || st === 'unknown'; if (view.name === 'home') render(); }); } catch (e) {}
+    try { tg.onEvent('homeScreenAdded', () => { homeBtn = false; if (view.name === 'home') render(); }); } catch (e) {}
+  }
+
   /* ---------- старт ---------- */
   if (tg) {
     try {
@@ -240,6 +250,7 @@
     } catch (e) {}
   }
   render();
+  checkHome();
   cloudLoad(() => { if (view.name !== 'study') render(); cloudSave(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { clearTimeout(cloudTimer); cloudSave(); } });
 })();
