@@ -1,5 +1,6 @@
 /* Тренажёр: предметы → модули → темы.
-   1) ДПО ВШЭ «Бухучёт, налогообложение и основы аудита»; 2) «Маркетинговые исследования» (ВАВТ).
+   1) ДПО ВШЭ «Бухучёт, налогообложение и основы аудита»; 2) «Маркетинговые исследования» (ВАВТ);
+   3) «Финансовый и управленческий анализ»; 4) «Деловой английский».
    Telegram Mini App / обычная веб-страница. Вкладки: Теория, Тесты, Прогресс. */
 (function () {
   'use strict';
@@ -63,12 +64,33 @@
       ],
       final: { id: 'fafinal', title: 'Итоговый экзамен', n: 40 },
     },
+    {
+      id: 'en1', subj: 's4', n: 1, title: 'Платежи и страхование (Units 5.1–6.2)',
+      lead: 'По каждому юниту четыре темы: лексика, определения, предлоги и перевод предложений.',
+      topics: TESTS.filter(t => /^e\d+$/.test(t.id)).map(t => t.id),
+      checkpoints: [
+        { id: 'encp1', title: 'Контрольная точка: Unit 5.1', parts: ['e1', 'e2', 'e3', 'e4'], n: 20 },
+        { id: 'encp2', title: 'Контрольная точка: Unit 5.2', parts: ['e5', 'e6', 'e7', 'e8'], n: 20 },
+        { id: 'encp3', title: 'Контрольная точка: Unit 6.1', parts: ['e9', 'e10', 'e11', 'e12'], n: 20 },
+        { id: 'encp4', title: 'Контрольная точка: Unit 6.2', parts: ['e13', 'e14', 'e15', 'e16'], n: 20 },
+      ],
+      final: { id: 'enfinal', title: 'Итоговый экзамен модуля', n: 40 },
+    },
+    {
+      id: 'en2', subj: 's4', n: 2, title: 'Business Result (Units 9, 11, 12, 13)',
+      lead: 'Вопросы по текстам учебника: одна тема – один юнит.',
+      topics: TESTS.filter(t => /^g\d+$/.test(t.id)).map(t => t.id),
+      checkpoints: [],
+      final: { id: 'brfinal', title: 'Итоговый экзамен модуля', n: 29 },
+    },
   ].filter(m => m.topics.length);
   /* предметы: экран выбора предмета идёт перед модулями */
   const SUBJECTS = [
     { id: 's1', ic: '📒', short: 'Бухучёт', title: 'Бухучёт, налогообложение и основы аудита', org: 'ДПО ВШЭ' },
     { id: 's2', ic: '🔎', short: 'Маркетинг', title: 'Маркетинговые исследования', org: 'ВАВТ · лектор Е.А. Синельникова' },
     { id: 's3', ic: '📈', short: 'Фин. анализ', title: 'Финансовый и управленческий анализ', org: 'ФМФ 4 · лектор Т.С. Каплюк' },
+    { id: 's4', ic: '🇬🇧', short: 'Английский', title: 'Деловой английский', org: 'Units 5.1–6.2 · Business Result',
+      leadT: 'Слова, определения, предлоги и образцы перевода к каждому тесту', leadQ: 'Тест на каждую тему, контрольные точки и итоговые экзамены' },
   ].map(x => Object.assign(x, { mods: MODULES.filter(m => m.subj === x.id) })).filter(x => x.mods.length);
   const SOON = [];
   const ALL_CP = [].concat(...MODULES.map(m => m.checkpoints.concat([m.final])));
@@ -337,6 +359,10 @@
     { id: 'faall', ic: '📈', name: 'Финансовый аналитик', d: 'Сдать на 70%+ все билеты по финансовому анализу' },
     { id: 'facps', ic: '🧾', name: 'Баланс сошёлся', d: 'Сдать все контрольные точки по финансовому анализу' },
     { id: 'fafinal', ic: '💼', name: 'Экзамен по финанализу', d: '80%+ на итоговом экзамене по финансовому анализу' },
+    { id: 'enall', ic: '💷', name: 'Банкир из Сити', d: 'Сдать на 70%+ все тесты «Платежи и страхование» по английскому' },
+    { id: 'encps', ic: '🚢', name: 'Груз застрахован', d: 'Сдать все контрольные точки по английскому' },
+    { id: 'enfinal', ic: '🎩', name: 'Экзамен по английскому', d: '80%+ на итоговом экзамене «Платежи и страхование»' },
+    { id: 'brall', ic: '🤝', name: 'Business Result', d: 'Сдать на 70%+ все тесты Business Result' },
     { id: 'open10', ic: '✍️', name: 'Своими словами', d: 'Ответить на 10 открытых вопросов верно' },
     { id: 'subj2', ic: '🎒', name: 'Все предметы', d: 'Сдать хотя бы один тест в каждом предмете' },
     { id: 'mods2', ic: '🧩', name: 'Два модуля', d: 'Сдать все тесты в двух модулях' },
@@ -397,6 +423,13 @@
       if (fa.checkpoints.every(cpPassed)) unlock('facps', fresh);
       if (S.cps.fafinal && S.cps.fafinal.best >= 0.8) unlock('fafinal', fresh);
     }
+    const en = modById('en1'), br = modById('en2');
+    if (en) {
+      if (en.topics.every(passed)) unlock('enall', fresh);
+      if (en.checkpoints.every(cpPassed)) unlock('encps', fresh);
+      if (S.cps.enfinal && S.cps.enfinal.best >= 0.8) unlock('enfinal', fresh);
+    }
+    if (br && br.topics.every(passed)) unlock('brall', fresh);
     if ((S.openOk || 0) >= 10) unlock('open10', fresh);
     if (S.fixed >= 20) unlock('fix20', fresh);
     if (S.fixed >= 100) unlock('fix100', fresh);
@@ -484,7 +517,7 @@
   }
   function modsView(sid) {
     const isT = tab === 'theory', x = subjById(sid);
-    let h = backBtn('Предметы') + `<div class="pill">${esc(x.org)}</div><h1 style="margin-top:10px">${esc(x.title)}</h1><p class="lead">${isT ? 'Конспекты вебинаров по слайдам курса с актуальными на 2026 год цифрами' : 'Один тест на каждый вебинар, контрольные точки и итоговый экзамен'}</p><div class="list">`;
+    let h = backBtn('Предметы') + `<div class="pill">${esc(x.org)}</div><h1 style="margin-top:10px">${esc(x.title)}</h1><p class="lead">${isT ? x.leadT || 'Конспекты вебинаров по слайдам курса с актуальными на 2026 год цифрами' : x.leadQ || 'Один тест на каждый вебинар, контрольные точки и итоговый экзамен'}</p><div class="list">`;
     x.mods.forEach(m => {
       const s = modStats(m), done = isT ? s.read : s.pass;
       h += `<div class="card item mod" data-mod="${m.id}"><div class="badge">${m.n}</div><div class="grow">
@@ -502,7 +535,7 @@
   function theoryTopicsView(mid) {
     const m = modById(mid), s = modStats(m);
     let h = backBtn(backToMods(m)) + `<div class="pill">${esc(modLabel(m))}</div><h1 style="margin-top:10px">${esc(m.title)}</h1>
-      <p class="lead">Прочитано ${s.read} из ${s.n}. ${m.unit ? 'Каждый билет к зачёту – вся теория к нему и тест: закрытые вопросы и вопросы с открытым ответом.' : 'Выбери тему: каждая тема – один вебинар.'}</p><div class="list">`;
+      <p class="lead">Прочитано ${s.read} из ${s.n}. ${m.lead ? m.lead : m.unit ? 'Каждый билет к зачёту – вся теория к нему и тест: закрытые вопросы и вопросы с открытым ответом.' : 'Выбери тему: каждая тема – один вебинар.'}</p><div class="list">`;
     m.topics.forEach((id, k) => {
       const t = testById(id), r = S.read[id];
       h += `<div class="card item" data-read="${id}"><div class="badge ${r ? 'done' : ''}">${r ? I.check : k + 1}</div><div class="grow">
@@ -535,7 +568,7 @@
       const cls = starred(id) ? 'star' : passed(id) ? 'done' : '';
       const mark = starred(id) ? '★' : passed(id) ? I.check : k + 1;
       h += `<div class="card item" data-start="${id}"><div class="badge ${cls}">${mark}</div><div class="grow"><b>${tn(m, k + 1)}</b><div class="muted small">${esc(t.subtitle)}</div>
-        <div class="muted small">${t.questions.filter(q => !q.open).length} вопр.${t.questions.some(q => q.open) ? ' + ' + t.questions.filter(q => q.open).length + ' открытых' : ''}${st && st.tries ? ' · лучший ' + pct(st.best) + ' · попыток ' + st.tries : ''}</div></div><span class="chev">${I.chev}</span></div>`;
+        <div class="muted small">${((c, o) => [c ? c + ' вопр.' : '', o ? o + ' открытых' : ''].filter(Boolean).join(' + '))(t.questions.filter(q => !q.open).length, t.questions.filter(q => q.open).length)}${st && st.tries ? ' · лучший ' + pct(st.best) + ' · попыток ' + st.tries : ''}</div></div><span class="chev">${I.chev}</span></div>`;
       const cp = m.checkpoints.find(c => c.parts[c.parts.length - 1] === id);
       if (cp) {
         const open = cpOpen(cp), done = cpPassed(cp), r = S.cps[cp.id];
@@ -567,7 +600,7 @@
   function startCp(id) {
     const cp = ALL_CP.find(c => c.id === id), m = MODULES.find(mm => mm.final.id === id || mm.checkpoints.includes(cp));
     const parts = cp.parts || m.topics, pool = [];
-    parts.forEach(tid => { const t = testById(tid); t && t.questions.forEach((q, i) => pool.push(withRef(tid, q, i))); });
+    parts.forEach(tid => { const t = testById(tid); t && t.questions.forEach((q, i) => { if (!pool.some(p => p.t === q.t)) pool.push(withRef(tid, q, i)); }); });   // повторы из смешанных тестов не берём
     startQuiz(cp.parts ? 'cp' : 'final', id, shuffle(pool).slice(0, cp.n), cp.title);
   }
   function startMistakes(scope) {
